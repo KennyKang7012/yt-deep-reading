@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}筆記閱讀 — YT 深度閱讀{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="reader-layout">
+    <!-- 閱讀器側邊目錄 -->
+    <aside class="reader-toc" id="reader-toc">
+        <h3 class="toc-title">目錄大綱</h3>
+        <nav class="toc-nav" id="toc-nav">
+            <!-- 動態生成 -->
+        </nav>
+    </aside>
+
+    <!-- 閱讀器主體 -->
+    <article class="reader-content" id="reader-content">
+        <div class="reader-loading" id="reader-loading">
+            <div class="loading-spinner"></div>
+            <p>正在載入筆記...</p>
+        </div>
+
+        <!-- 筆記資訊卡片 -->
+        <div class="note-info-card hidden" id="note-info-card">
+            <div class="info-row">
+                <span class="info-label">來源</span>
+                <a class="info-value" id="info-source" href="#" target="_blank"></a>
+            </div>
+            <div class="info-row">
+                <span class="info-label">建立時間</span>
+                <span class="info-value" id="info-created"></span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">處理耗時</span>
+                <span class="info-value" id="info-processing-time"></span>
+            </div>
+        </div>
+
+        <!-- Markdown 渲染區 -->
+        <div class="markdown-body hidden" id="markdown-body">
+            <!-- 動態渲染 -->
+        </div>
+    </article>
+
+    <!-- 操作工具列 -->
+    <div class="reader-toolbar" id="reader-toolbar">
+        <button class="toolbar-btn" id="btn-download" title="下載 Markdown">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            下載
+        </button>
+        <button class="toolbar-btn" id="btn-copy" title="複製 Markdown">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            複製
+        </button>
+        <button class="toolbar-btn danger" id="btn-delete" title="刪除筆記">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            刪除
+        </button>
+        <a class="toolbar-btn" href="/notes" title="返回列表">
+            ← 返回列表
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const noteId = '{{ note_id }}';
+    let rawMarkdown = '';
+
+    const readerLoading = document.getElementById('reader-loading');
+    const noteInfoCard = document.getElementById('note-info-card');
+    const markdownBody = document.getElementById('markdown-body');
+    const tocNav = document.getElementById('toc-nav');
+
+    // 載入筆記
+    try {
+        const response = await fetch(`/api/notes/${noteId}`);
+        if (!response.ok) throw new Error('找不到筆記');
+        const note = await response.json();
+
+        readerLoading.classList.add('hidden');
+
+        // 顯示資訊卡片
+        if (note.source_url) {
+            document.getElementById('info-source').href = note.source_url;
+            document.getElementById('info-source').textContent = note.source_url;
+        } else {
+            document.getElementById('info-source').textContent = '本地檔案';
+        }
+        document.getElementById('info-created').textContent = formatDate(note.created_at);
+        document.getElementById('info-processing-time').textContent = note.processing_time ? formatDuration(note.processing_time) : '-';
+        noteInfoCard.classList.remove('hidden');
+
+        // 渲染 Markdown
+        rawMarkdown = note.markdown_content || '# 筆記內容為空\n\n此筆記尚未產生內容。';
+
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    return hljs.highlight(code, { language: lang }).value;
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true,
+            gfm: true,
+        });
+
+        markdownBody.innerHTML = marked.parse(rawMarkdown);
+        markdownBody.classList.remove('hidden');
+
+        // 生成目錄
+        generateTOC();
+
+    } catch (err) {
+        readerLoading.innerHTML = `<div class="error-state"><h3>❌ 載入失敗</h3><p>${err.message}</p><a href="/notes" class="btn-primary">返回筆記列表</a></div>`;
+    }
+
+    // 生成目錄大綱
+    function generateTOC() {
+        const headings = markdownBody.querySelectorAll('h1, h2, h3');
+        let html = '';
+        headings.forEach((heading, idx) => {
+            const id = `heading-${idx}`;
+            heading.id = id;
+            const level = parseInt(heading.tagName[1]);
+            html += `<a class="toc-item toc-h${level}" href="#${id}">${heading.textContent}</a>`;
+        });
+        tocNav.innerHTML = html;
+
+        // 點擊目錄跳轉
+        tocNav.querySelectorAll('.toc-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = document.getElementById(item.getAttribute('href').substring(1));
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    }
+
+    // === 工具列操作 ===
+    document.getElementById('btn-download').addEventListener('click', () => {
+        window.location.href = `/api/notes/${noteId}/download`;
+    });
+
+    document.getElementById('btn-copy').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(rawMarkdown);
+            const btn = document.getElementById('btn-copy');
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ 已複製';
+            setTimeout(() => btn.innerHTML = orig, 2000);
+        } catch { alert('複製失敗，請手動複製'); }
+    });
+
+    document.getElementById('btn-delete').addEventListener('click', async () => {
+        if (!confirm('確定要刪除此筆記嗎？此操作無法復原。')) return;
+        try {
+            await fetch(`/api/notes/${noteId}`, { method: 'DELETE' });
+            window.location.href = '/notes';
+        } catch (err) { alert('刪除失敗: ' + err.message); }
+    });
+
+    // === 工具函數 ===
+    function formatDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function formatDuration(seconds) {
+        if (seconds < 60) return seconds + '秒';
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m}分${s}秒`;
+    }
+});
+</script>
+{% endblock %}

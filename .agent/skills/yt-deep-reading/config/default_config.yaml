@@ -1,0 +1,26 @@
+# YT 深度閱讀 — 預設配置
+
+# Whisper 語音辨識設定
+whisper:
+  mode: api # api / local
+  model: whisper-1 # API 模型名稱
+  language: null # null = 自動偵測
+
+# 翻譯設定
+translation:
+  engine: llm # llm / google
+  target_language: zh-TW
+
+# 深度筆記生成設定
+notes:
+  model: null # null = 使用 OPENAI_MODEL 環境變數
+  temperature: 0.5
+  max_tokens: 8000
+  prompt_template: deep_reading_prompt.md
+
+# 管線設定
+pipeline:
+  max_audio_size_mb: 100
+  temp_dir: data/temp
+  output_dir: data/notes
+  keep_intermediate: false # 是否保留中間產物

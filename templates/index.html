@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+{% block title %}新增影片筆記 — YT 深度閱讀{% endblock %}
+{% block nav_home %}active{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <h1 class="page-title">新增影片筆記</h1>
+    <p class="page-subtitle">輸入 YouTube 連結或上傳 MP4 影片，系統將自動生成繁體中文逐字稿與深度閱讀筆記。</p>
+
+    <!-- 功能特色 -->
+    <div class="features-row">
+        <div class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <div class="feature-title">自動下載</div>
+            <div class="feature-desc">支援 YouTube</div>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📝</div>
+            <div class="feature-title">語音轉文字</div>
+            <div class="feature-desc">Whisper AI</div>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🔄</div>
+            <div class="feature-title">繁中翻譯</div>
+            <div class="feature-desc">精準翻譯</div>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📖</div>
+            <div class="feature-title">深度筆記</div>
+            <div class="feature-desc">LLM 生成</div>
+        </div>
+    </div>
+
+    <!-- 輸入區 -->
+    <div class="input-section">
+        <h2 class="section-title">選擇影片來源</h2>
+        <p class="section-desc">支援 YouTube 連結或本地 MP4 檔案（最大 100MB）</p>
+
+        <!-- Tab 切換 -->
+        <div class="source-tabs">
+            <button class="source-tab active" data-tab="youtube" id="tab-youtube">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                YouTube 連結
+            </button>
+            <button class="source-tab" data-tab="upload" id="tab-upload">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                上傳 MP4
+            </button>
+        </div>
+
+        <!-- YouTube 輸入 -->
+        <div class="tab-content active" id="content-youtube">
+            <label class="input-label">YouTube 影片連結</label>
+            <div class="url-input-group">
+                <span class="url-icon">🔗</span>
+                <input type="url" class="url-input" id="youtube-url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+            </div>
+            <p class="input-hint">支援 youtube.com/watch、youtu.be 短網址與 YouTube Shorts</p>
+        </div>
+
+        <!-- MP4 上傳 -->
+        <div class="tab-content" id="content-upload">
+            <div class="upload-zone" id="upload-zone">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">點擊選擇或拖拽 MP4 檔案至此</div>
+                <div class="upload-hint">最大 100MB</div>
+                <input type="file" id="file-input" accept=".mp4" hidden>
+            </div>
+            <div class="file-preview hidden" id="file-preview">
+                <span class="file-name" id="file-name"></span>
+                <span class="file-size" id="file-size"></span>
+                <button class="file-remove" id="file-remove">✕</button>
+            </div>
+        </div>
+
+        <!-- 送出按鈕 -->
+        <button class="submit-btn" id="submit-btn" disabled>
+            <span class="btn-text">開始生成筆記</span>
+            <span class="btn-arrow">→</span>
+        </button>
+    </div>
+
+    <!-- 處理進度區 -->
+    <div class="progress-section hidden" id="progress-section">
+        <h2 class="section-title">處理流程</h2>
+        <div class="pipeline-progress" id="pipeline-progress">
+            <div class="pipeline-step" data-step="downloading">
+                <div class="step-indicator">
+                    <div class="step-dot"></div>
+                </div>
+                <div class="step-info">
+                    <div class="step-name">下載音訊</div>
+                    <div class="step-message"></div>
+                </div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="pipeline-step" data-step="transcribing">
+                <div class="step-indicator">
+                    <div class="step-dot"></div>
+                </div>
+                <div class="step-info">
+                    <div class="step-name">語音轉文字</div>
+                    <div class="step-message"></div>
+                </div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="pipeline-step" data-step="translating">
+                <div class="step-indicator">
+                    <div class="step-dot"></div>
+                </div>
+                <div class="step-info">
+                    <div class="step-name">繁中翻譯</div>
+                    <div class="step-message"></div>
+                </div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="pipeline-step" data-step="generating">
+                <div class="step-indicator">
+                    <div class="step-dot"></div>
+                </div>
+                <div class="step-info">
+                    <div class="step-name">生成深度筆記</div>
+                    <div class="step-message"></div>
+                </div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="pipeline-step" data-step="completed">
+                <div class="step-indicator">
+                    <div class="step-dot"></div>
+                </div>
+                <div class="step-info">
+                    <div class="step-name">完成</div>
+                    <div class="step-message"></div>
+                </div>
+            </div>
+        </div>
+        <div class="progress-actions hidden" id="progress-actions">
+            <a class="btn-primary" id="view-note-btn" href="#">查看筆記 →</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const state = {
+        activeTab: 'youtube',
+        selectedFile: null,
+        currentNoteId: null,
+        ws: null,
+    };
+
+    // === DOM 元素 ===
+    const tabYoutube = document.getElementById('tab-youtube');
+    const tabUpload = document.getElementById('tab-upload');
+    const contentYoutube = document.getElementById('content-youtube');
+    const contentUpload = document.getElementById('content-upload');
+    const youtubeUrl = document.getElementById('youtube-url');
+    const uploadZone = document.getElementById('upload-zone');
+    const fileInput = document.getElementById('file-input');
+    const filePreview = document.getElementById('file-preview');
+    const fileName = document.getElementById('file-name');
+    const fileSize = document.getElementById('file-size');
+    const fileRemove = document.getElementById('file-remove');
+    const submitBtn = document.getElementById('submit-btn');
+    const progressSection = document.getElementById('progress-section');
+    const progressActions = document.getElementById('progress-actions');
+    const viewNoteBtn = document.getElementById('view-note-btn');
+
+    // === Tab 切換 ===
+    tabYoutube.addEventListener('click', () => switchTab('youtube'));
+    tabUpload.addEventListener('click', () => switchTab('upload'));
+
+    function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.source-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        document.getElementById(`content-${tab}`).classList.add('active');
+        validateInput();
+    }
+
+    // === YouTube URL 驗證 ===
+    youtubeUrl.addEventListener('input', validateInput);
+
+    function validateInput() {
+        let valid = false;
+        if (state.activeTab === 'youtube') {
+            const url = youtubeUrl.value.trim();
+            valid = /^https?:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)[\w-]+/.test(url);
+        } else {
+            valid = state.selectedFile !== null;
+        }
+        submitBtn.disabled = !valid;
+    }
+
+    // === 檔案上傳 ===
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('drag-over');
+    });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+    fileRemove.addEventListener('click', () => {
+        state.selectedFile = null;
+        filePreview.classList.add('hidden');
+        uploadZone.classList.remove('hidden');
+        fileInput.value = '';
+        validateInput();
+    });
+
+    function handleFile(file) {
+        if (!file.name.toLowerCase().endsWith('.mp4')) {
+            alert('僅支援 MP4 格式');
+            return;
+        }
+        if (file.size > 100 * 1024 * 1024) {
+            alert('檔案大小超過 100MB 限制');
+            return;
+        }
+        state.selectedFile = file;
+        fileName.textContent = file.name;
+        fileSize.textContent = formatFileSize(file.size);
+        filePreview.classList.remove('hidden');
+        uploadZone.classList.add('hidden');
+        validateInput();
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    // === 送出 ===
+    submitBtn.addEventListener('click', async () => {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('loading');
+
+        const formData = new FormData();
+        if (state.activeTab === 'youtube') {
+            formData.append('source_url', youtubeUrl.value.trim());
+            formData.append('source_type', 'youtube');
+        } else {
+            formData.append('file', state.selectedFile);
+            formData.append('source_type', 'upload');
+        }
+
+        try {
+            const response = await fetch('/api/notes', { method: 'POST', body: formData });
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || '建立筆記失敗');
+            }
+
+            state.currentNoteId = data.id;
+            showProgress();
+            connectWebSocket(data.id);
+        } catch (err) {
+            alert(err.message);
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('loading');
+        }
+    });
+
+    // === 進度顯示 ===
+    function showProgress() {
+        progressSection.classList.remove('hidden');
+        progressSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // === WebSocket 連線 ===
+    function connectWebSocket(noteId) {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${protocol}//${location.host}/api/notes/ws/${noteId}`);
+        state.ws = ws;
+
+        ws.onmessage = (event) => {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'progress') {
+                // 追蹤當前的步驟 ID，以便在遇到 failed 時顯示在正確的步驟上
+                if (msg.data.status !== 'failed' && msg.data.status !== 'completed') {
+                    state.currentActiveStepId = msg.data.status;
+                }
+                updateProgress(msg.data);
+            }
+        };
+
+        ws.onclose = () => {
+            // 嘗試重新連線
+            setTimeout(() => {
+                if (state.currentNoteId && document.querySelector('.pipeline-step.processing')) {
+                    connectWebSocket(noteId);
+                }
+            }, 3000);
+        };
+    }
+
+    function updateProgress(data) {
+        const steps = ['downloading', 'transcribing', 'translating', 'generating', 'completed'];
+        const currentIdx = steps.indexOf(data.status !== 'failed' ? data.status : state.currentActiveStepId);
+
+        steps.forEach((step, idx) => {
+            const el = document.querySelector(`.pipeline-step[data-step="${step}"]`);
+            if (!el) return;
+
+            el.classList.remove('completed', 'processing', 'error');
+            const msgEl = el.querySelector('.step-message');
+
+            if (data.status === 'failed') {
+                if (step === state.currentActiveStepId || (!state.currentActiveStepId && idx === 0)) {
+                    el.classList.add('error');
+                    if (msgEl) msgEl.textContent = data.message;
+                }
+                return;
+            }
+
+            if (idx < currentIdx) {
+                el.classList.add('completed');
+                if (msgEl) msgEl.textContent = '✅ 完成';
+            } else if (idx === currentIdx) {
+                if (data.status === 'completed') {
+                    el.classList.add('completed');
+                    if (msgEl) msgEl.textContent = '🎉 完成';
+                } else {
+                    el.classList.add('processing');
+                    if (msgEl) msgEl.textContent = data.message;
+                }
+            }
+        });
+
+        if (data.status === 'completed') {
+            progressActions.classList.remove('hidden');
+            viewNoteBtn.href = `/notes/${data.note_id}`;
+            if (state.ws) state.ws.close();
+        }
+    }
+});
+</script>
+{% endblock %}

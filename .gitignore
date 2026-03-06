@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+.agent/skills/*/venv/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Data
+data/temp/
+data/notes/
+data/db.sqlite
+
+# OS
+.DS_Store
+Thumbs.db
+
+# UV
+uv.lock
